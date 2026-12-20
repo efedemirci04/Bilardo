@@ -78,6 +78,8 @@ public class TableView extends View{
                     physics.shotDirY = dY / shotLen;
                     physics.cueFollow = - spin.spinY;
                     physics.cueSide = spin.spinX;
+                    spin.spinX = 0;
+                    spin.spinY = 0;
 
                 }
 
