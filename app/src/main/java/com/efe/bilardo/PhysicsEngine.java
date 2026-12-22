@@ -2,6 +2,7 @@ package com.efe.bilardo;
 
 public class PhysicsEngine {
 
+    GameState game;
     float cueFollow = 0;             // +1 tam follow, -1 tam draw, 0 spinsiz
     float cueSide = 0;                       // +1 tam sağ, -1 tam sol
     static final float SIDE_POWER = 0.3f;    // yan spin etkisinin gücü
@@ -116,6 +117,8 @@ public class PhysicsEngine {
         b1.vx -= j * nx;  b1.vy -= j * ny;
         b2.vx += j * nx;  b2.vy += j * ny;
 
+        if (b1 == cue) game.onCueHit(b2);
+
         if (b1 == cue && cueFollow != 0) {
             b1.vx += shotDirX * cueFollow * FOLLOW_POWER * j;
             b1.vy += shotDirY * cueFollow * FOLLOW_POWER * j;
@@ -128,15 +131,11 @@ public class PhysicsEngine {
 
     private void handlePockets(){
         for(Ball b : balls){
-            if(table.inPocket(b)){
-                if(b == cue){
-                    resetBall();
-                }
-                else {
-                    b.pocketed = true;
-                    b.vx = 0;
-                    b.vy = 0;
-                }
+            if(!b.pocketed && table.inPocket(b)){
+                b.pocketed = true;
+                b.vx = 0;
+                b.vy = 0;
+                game.onPocketed(b);
             }
         }
     }

@@ -8,6 +8,7 @@ import android.graphics.RectF;
 public class TableRenderer {
 
     private final Paint yesilPaint,blackPaint,ballPaint,textPaint, ghostPaint;
+    private final Paint hudPaint;
     private final RectF oval;
     private final Paint strokeP;
 
@@ -34,6 +35,12 @@ public class TableRenderer {
         ghostPaint.setAntiAlias(true);
         ghostPaint.setStrokeWidth(3);
         ghostPaint.setStyle(Paint.Style.STROKE);
+
+        hudPaint = new Paint();
+        hudPaint.setColor(Color.BLACK);
+        hudPaint.setAntiAlias(true);
+        hudPaint.setTextSize(48);
+        hudPaint.setTextAlign(Paint.Align.CENTER);
 
         oval = new RectF();
     }
@@ -108,5 +115,20 @@ public class TableRenderer {
 
         }
         canvas.drawLine(cue.x,cue.y,touchX,touchY,strokeP);
+    }
+
+    void drawPlacingCue(Canvas canvas, Ball cue, boolean valid){
+        ballPaint.setColor(valid ? Color.WHITE : Color.rgb(255,120,120));
+        canvas.drawCircle(cue.x, cue.y, cue.radius, ballPaint);
+    }
+
+    // Üst bilgi: sıra kimde, grubu ne
+    void drawHud(Canvas canvas, GameState game, Table table){
+        int p = game.currentPlayer;
+        String text = "Player " + (game.currentPlayer + 1) + " — " + GameState.groupName(game.playerGroup[game.currentPlayer]);
+
+        float x = (table.left + table.right) / 2f;    // masanın ortası
+        float y = table.top / 2f + 16;                // üst şeridin ortası
+        canvas.drawText(text, x, y, hudPaint);
     }
 }

@@ -10,6 +10,7 @@ import android.view.View;
 public class TableView extends View{
 
     private final Table table;
+    private final GameState game;
     private final PhysicsEngine physics;
     private final SpinSelector spin;
     private final AimPredictor aimPredictor;
@@ -24,6 +25,8 @@ public class TableView extends View{
         super(context);
         table = new Table();
         physics = new PhysicsEngine(table);
+        game = new GameState();
+        physics.game = game;
         spin = new SpinSelector();
         aimPredictor = new AimPredictor();
         renderer = new TableRenderer();
@@ -41,6 +44,23 @@ public class TableView extends View{
 
         if (spin.handleTouch(ex, ey, action)) {
             invalidate();                                         // 2
+            return true;
+        }
+        if (cue.pocketed) {
+            // Yerleştirme modu: beyaz top parmağı takip eder, masanın içinde kalır
+            float minX = table.left + cue.radius;
+            float maxX = table.right - cue.radius;
+            float minY = table.top + cue.radius;
+            float maxY = table.bottom - cue.radius;
+
+            cue.x = Math.max(minX, Math.min(maxX, ex));
+            cue.y = Math.max(minY, Math.min(maxY, ey));
+
+            if (action == MotionEvent.ACTION_UP && isValidPlacement()) {
+                cue.pocketed = false;
+            }
+
+            invalidate();
             return true;
         }
 
@@ -80,6 +100,7 @@ public class TableView extends View{
                     physics.cueSide = spin.spinX;
                     spin.spinX = 0;
                     spin.spinY = 0;
+                    game.startShot();
 
                 }
 
@@ -98,6 +119,20 @@ public class TableView extends View{
         return true;
     }
 
+    // Beyaz top şu anki konumuna bırakılabilir mi?
+    private boolean isValidPlacement(){
+
+        // 1) Başka bir topla çakışıyor mu?
+        for (Ball b : balls){
+            if (b == cue || b.pocketed) continue;
+            float d = (float) Math.hypot(b.x - cue.x, b.y - cue.y);
+            if (d < b.radius + cue.radius) return false;
+        }
+
+        // 2) Bir cebin üstünde mi?
+        return !table.inPocket(cue);
+    }
+
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -112,6 +147,8 @@ public class TableView extends View{
 
         balls = BallRack.create(table, cue);
         physics.balls = balls;        // fizik yeni top dizisini kullansın
+        game.balls = balls;
+        game.cue = cue;
 
         spin.layout(getWidth(), table);
     }
@@ -121,9 +158,17 @@ public class TableView extends View{
 
         physics.update();
 
+        if (game.shotInProgress && !physics.anyMoving()) {
+            game.endShot();
+        }
+
         renderer.drawTable(canvas, table);
         renderer.drawBalls(canvas, balls);
+        if (cue.pocketed && !physics.anyMoving()) {
+            renderer.drawPlacingCue(canvas, cue, isValidPlacement());
+        }
         renderer.drawSpinSelector(canvas, spin);
+        renderer.drawHud(canvas, game, table);
 
         if(aiming){
             aimPredictor.predict(cue, balls, touchX, touchY, spin.spinY);
