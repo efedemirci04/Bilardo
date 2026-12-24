@@ -17,7 +17,7 @@ public class PhysicsEngine {
     float frameDt = 1f / 60f;   // bu karede geçen süre (saniye)
     long lastNanos = 0;         // bir önceki karenin zamanı (0 = kayıt yok)
     static final float POWER = 0.1f * 60;
-    static final float MAX_SPEED = 47 * 60;
+    static final float MAX_SPEED = 50 * 60;
 
     final Table table;
     Ball[] balls;

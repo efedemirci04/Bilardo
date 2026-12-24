@@ -9,6 +9,7 @@ Hiçbir oyun motoru kullanılmıyor.
 - **Fizik:** sürtünme, toplar arası çarpışma, bantlardan sekme ve cepler
 - **Spin:** vuruş noktası seçiciyle follow, draw ve sağ/sol yan spin
 - **Nişan yardımı:** hayalet top ve atıştan sonra topların gideceği yönü gösteren çizgiler
+- **Görünüm:** ahşap çerçeveli masa, gölgeli ve parlamalı toplar, çektikçe geri giden isteka
 - **8-ball kuralları:**
   - İlk topunu kurala uygun sokan oyuncu o grubu alır (düz 1–7 / çizgili 9–15)
   - Açılış atışında (break) top sokan oyuncu devam eder ama grup atanmaz
