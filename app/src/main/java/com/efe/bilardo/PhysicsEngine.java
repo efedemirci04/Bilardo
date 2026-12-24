@@ -1,23 +1,31 @@
 package com.efe.bilardo;
 
+// Topların fiziği: hareket, sürtünme, top ve bant çarpışmaları, spin ve cepler.
+// İlk teması ve cebe giren topları GameState'e bildirir.
 public class PhysicsEngine {
 
     GameState game;
-    float cueFollow = 0;             // +1 tam follow, -1 tam draw, 0 spinsiz
-    float cueSide = 0;                       // +1 tam sağ, -1 tam sol
-    static final float SIDE_POWER = 0.3f;    // yan spin etkisinin gücü
-    float shotDirX, shotDirY;        // atışın yönü (birim vektör)
-    static final float FOLLOW_POWER = 0.5f;   // spin etkisinin gücü
-    static final float DECEL = 0.15f *60 * 60;
-    static final float  SLOW_SPEED = 2f * 60;
-    static final float STOP_SPEED = 0.05f * 60;
+
+    // Hızlar piksel/saniye. "* 60" çarpanları: değerler 60 FPS'te kare başına ayarlandı, saniyeye çevriliyor
+    static final float POWER = 0.1f * 60;            // çekme mesafesini atış hızına çevirir
+    static final float MAX_SPEED = 50 * 60;
+    static final float DECEL = 0.15f *60 * 60;       // sürtünme yavaşlaması (piksel/saniye²)
+    static final float  SLOW_SPEED = 2f * 60;        // bunun altında sürtünme azalır, top yumuşak durur
+    static final float STOP_SPEED = 0.05f * 60;      // bunun altında top durmuş sayılır
+
+    // Restitüsyon: çarpışmadan sonra kalan hız oranı (1 = kayıpsız, 0 = hiç sekmez)
     static final float BALL_RESTITUTION = 0.95f;
     static final float CUSHION_RESTITUTION = 0.78f;  // banda dik hızın kalan oranı
     static final float CUSHION_FRICTION    = 0.95f;  // banda paralel hızın kalan oranı
-    float frameDt = 1f / 60f;   // bu karede geçen süre (saniye)
-    long lastNanos = 0;         // bir önceki karenin zamanı (0 = kayıt yok)
-    static final float POWER = 0.1f * 60;
-    static final float MAX_SPEED = 50 * 60;
+
+    static final float FOLLOW_POWER = 0.5f;          // follow/draw etkisinin gücü
+    static final float SIDE_POWER = 0.3f;            // yan spin etkisinin gücü
+    float cueFollow = 0;             // +1 tam follow, -1 tam draw, 0 spinsiz
+    float cueSide = 0;               // +1 tam sağ, -1 tam sol
+    float shotDirX, shotDirY;        // atışın yönü (birim vektör)
+
+    float frameDt = 1f / 60f;        // bu karede geçen süre (saniye)
+    long lastNanos = 0;              // bir önceki karenin zamanı (0 = kayıt yok)
 
     final Table table;
     Ball[] balls;
@@ -35,13 +43,17 @@ public class PhysicsEngine {
 
     }
 
+    // Her karede bir kez çağrılır, fiziği geçen gerçek süre kadar ilerletir
     void update(){
 
         long now = System.nanoTime();
         frameDt = (lastNanos == 0) ? 1f / 60 : (now - lastNanos) / 1e9f;
         lastNanos = now;
+        // Uygulama takılırsa toplar bir anda sıçramasın
         frameDt = Math.min(frameDt, 1f / 30f);
 
+        // Alt adımlar: hızlı top tek adımda diğer topun içinden geçebilir. Kare, en hızlı top
+        // her adımda en fazla yarım yarıçap ilerleyecek kadar parçaya bölünür.
         float maxV = 0;
         for (Ball b : balls){
             if (b.pocketed) continue;
@@ -68,6 +80,7 @@ public class PhysicsEngine {
         }
     }
 
+    // İki topun çarpışması: temas anına geri sar, hızları aktar, geri alınan süreyi yeni hızlarla ileri oynat
     private void collide(Ball b1, Ball b2){
         if (b1.pocketed || b2.pocketed) return;
 
@@ -76,10 +89,10 @@ public class PhysicsEngine {
         float dist = (float) Math.hypot(dx, dy);
         float R = b1.radius + b2.radius;
 
-        if (dist >= R) return;          // değmiyorlar
-        if (dist < 0.0001f) return;     // tam üst üste (çok nadir), bölme hatasını önle
+        if (dist >= R) return;
+        if (dist < 0.0001f) return;     // tam üst üste (çok nadir), sıfıra bölmeyi önle
 
-        // Göreli hız: b2, b1'e göre nasıl hareket ediyor
+        // Göreli hız: b1 duruyormuş gibi bakınca b2'nin hızı
         float rvx = b2.vx - b1.vx;
         float rvy = b2.vy - b1.vy;
         float approach = dx * rvx + dy * rvy;   // < 0 ise birbirlerine yaklaşıyorlar
@@ -94,9 +107,10 @@ public class PhysicsEngine {
             return;
         }
 
-        // --- GERİ SAR: tam temas anını bul ---
-        // tau kare kadar geri gidince mesafe tam R olur:
+        // Geri sarma: çarpışma fark edildiğinde toplar zaten iç içe. Çarpma yönü doğru çıksın diye
+        // tam temas anına dönülür. tau saniye önce merkezler arası mesafe tam R idi:
         // |d - tau * rv| = R  →  a*tau² + b*tau + c = 0
+        // b > 0 ve c < 0 olduğu için denklemin tek pozitif kökü var, aranan süre o.
         float a = rvx * rvx + rvy * rvy;
         float b = -2f * approach;               // pozitif
         float c = dx * dx + dy * dy - R * R;    // negatif (iç içeler)
@@ -106,11 +120,13 @@ public class PhysicsEngine {
         b1.x -= b1.vx * tau;  b1.y -= b1.vy * tau;
         b2.x -= b2.vx * tau;  b2.y -= b2.vy * tau;
 
-        // --- Temas anındaki normal yön (merkezleri birleştiren çizgi) ---
+        // Çarpma yönü (normal): temas anında merkezleri birleştiren birim vektör
         float nx = (b2.x - b1.x) / R;
         float ny = (b2.y - b1.y) / R;
 
-        // --- Normal yöndeki hızı aktar (eşit kütle, elastik) ---
+        // Hız yalnızca normal yönünde aktarılır, teğet hız değişmez. Kütleler eşit:
+        // e = 1 olsaydı normal hızın tamamı geçerdi, e = 0.95 ile küçük bir kısmı kaybolur.
+        // p: normal yöndeki yaklaşma hızı, j: aktarılan hız = p * (1 + e) / 2
         float p = (b1.vx - b2.vx) * nx + (b1.vy - b2.vy) * ny;
         float j = p * (1 + BALL_RESTITUTION) / 2f;
 
@@ -119,12 +135,15 @@ public class PhysicsEngine {
 
         if (b1 == cue) game.onCueHit(b2);
 
+        // Follow/draw: beyaz, atış yönünde ileri (follow) ya da geri (draw) ek hız alır.
+        // j ile orantılı: dolgun vuruşta etki büyük, ince vuruşta küçük. Spin ilk temasta harcanır.
         if (b1 == cue && cueFollow != 0) {
             b1.vx += shotDirX * cueFollow * FOLLOW_POWER * j;
             b1.vy += shotDirY * cueFollow * FOLLOW_POWER * j;
             cueFollow = 0;
         }
 
+        // Geri sarılan süreyi yeni hızlarla tamamla, zaman kaybolmasın
         b1.x += b1.vx * tau;  b1.y += b1.vy * tau;
         b2.x += b2.vx * tau;  b2.y += b2.vy * tau;
     }
@@ -150,7 +169,8 @@ public class PhysicsEngine {
 
     }
 
-    // Beyaz top banda çarptığında yan spin'den gelen ek hızı hesaplar
+    // Yan spin beyaza banda paralel ek hız verir, sekme açısı bu yüzden değişir.
+    // Her bantta spin yarıya iner.
     private float sideKick(Ball b, float normalSpeed){
         if (b != cue || cueSide == 0) return 0;
 
@@ -159,6 +179,8 @@ public class PhysicsEngine {
         return kick;
     }
 
+    // Banda dik hız ters döner ve azalır, paralel hız sürtünmeyle biraz düşer.
+    // Yan spinin işareti banda göre değişir: sağ spin her bantta topu, banda bakana göre sağa iter.
     private void bounceWall(Ball b){
         if (b.x + b.radius > table.right) {
             b.x = table.right - b.radius;

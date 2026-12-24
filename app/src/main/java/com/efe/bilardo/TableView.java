@@ -3,10 +3,11 @@ package com.efe.bilardo;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 
+// Oyunun ekranı: dokunuşları işler, atışı başlatır ve her karede fizik,
+// kurallar ve çizimi sırayla çalıştırır.
 public class TableView extends View{
 
     private final Table table;
@@ -15,6 +16,7 @@ public class TableView extends View{
     private final SpinSelector spin;
     private final AimPredictor aimPredictor;
     private final TableRenderer renderer;
+    private final HudRenderer hud;
     private Ball[] balls;
     private float touchX, touchY;
     private boolean aiming;
@@ -30,7 +32,7 @@ public class TableView extends View{
         spin = new SpinSelector();
         aimPredictor = new AimPredictor();
         renderer = new TableRenderer();
-
+        hud = new HudRenderer();
     }
 
     @Override
@@ -51,11 +53,11 @@ public class TableView extends View{
         int action = event.getActionMasked();
 
         if (spin.handleTouch(ex, ey, action)) {
-            invalidate();                                         // 2
+            invalidate();
             return true;
         }
         if (cue.pocketed) {
-            // Yerleştirme modu: beyaz top parmağı takip eder, masanın içinde kalır
+            // Ball in hand: beyaz parmağı takip eder ama masanın dışına çıkamaz
             float minX = table.left + cue.radius;
             float maxX = table.right - cue.radius;
             float minY = table.top + cue.radius;
@@ -72,12 +74,12 @@ public class TableView extends View{
             return true;
         }
 
-
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 touchX = event.getX();
                 touchY = event.getY();
 
+                // Nişan yalnızca beyazın yakınından başlar, yanlış dokunuş atış başlatmaz
                 if(Math.hypot(cue.x - touchX, cue.y - touchY) > 3 * cue.radius){
                     return false;
                 }
@@ -86,32 +88,29 @@ public class TableView extends View{
                 break;
 
             case MotionEvent.ACTION_UP:
-
+                // Parmak topun üstünde bırakılırsa atış iptal
                 if(Math.hypot(cue.x - touchX, cue.y - touchY) >= cue.radius){
                     float dX = cue.x - touchX;
                     float dY = cue.y - touchY;
                     cue.vx = dX * PhysicsEngine.POWER;
                     cue.vy = dY * PhysicsEngine.POWER;
 
+                    // Hız sınırı aşılırsa yön korunur, yalnızca büyüklük kırpılır
                     if(Math.hypot(cue.vx,cue.vy) > PhysicsEngine.MAX_SPEED){
                         float ratio = PhysicsEngine.MAX_SPEED / (float) Math.hypot(cue.vx,cue.vy);
                         cue.vx *= ratio;
                         cue.vy *= ratio;
-
-
                     }
-                    physics.lastNanos = 0;
+                    physics.lastNanos = 0;      // nişan alırken geçen süre ilk kareye eklenmesin
                     float shotLen = (float) Math.hypot(dX, dY);
                     physics.shotDirX = dX / shotLen;
                     physics.shotDirY = dY / shotLen;
-                    physics.cueFollow = - spin.spinY;
+                    physics.cueFollow = - spin.spinY;   // ekranda y aşağı artar, üstten vuruş follow olsun
                     physics.cueSide = spin.spinX;
                     spin.spinX = 0;
                     spin.spinY = 0;
                     game.startShot();
-
                 }
-
 
                 aiming = false;
                 break;
@@ -129,19 +128,17 @@ public class TableView extends View{
 
     // Beyaz top şu anki konumuna bırakılabilir mi?
     private boolean isValidPlacement(){
-
-        // 1) Başka bir topla çakışıyor mu?
         for (Ball b : balls){
             if (b == cue || b.pocketed) continue;
             float d = (float) Math.hypot(b.x - cue.x, b.y - cue.y);
             if (d < b.radius + cue.radius) return false;
         }
 
-        // 2) Bir cebin üstünde mi?
+        // Cebin üstüne bırakılırsa hemen düşer ve yeniden faul olurdu
         return !table.inPocket(cue);
     }
 
-
+    // Masa ölçüleri ekran boyutuna bağlı, bu yüzden oyun kurucuda değil burada kurulur
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -153,7 +150,6 @@ public class TableView extends View{
 
     @Override
     protected void onDraw(Canvas canvas){
-
         physics.update();
 
         if (game.shotInProgress && !physics.anyMoving()) {
@@ -165,11 +161,11 @@ public class TableView extends View{
         if (cue.pocketed && !physics.anyMoving()) {
             renderer.drawPlacingCue(canvas, cue, isValidPlacement());
         }
-        renderer.drawSpinSelector(canvas, spin);
-        renderer.drawHud(canvas, game, table);
+        hud.drawSpinSelector(canvas, spin);
+        hud.drawHud(canvas, game, table);
         if (game.hasMessage()) {
-            renderer.drawMessage(canvas, game.message, table);
-            postInvalidateDelayed(100);
+            hud.drawMessage(canvas, game.message, table);
+            postInvalidateDelayed(100);     // toplar dururken de süre dolunca mesaj silinsin
         }
 
         if(aiming){
@@ -178,9 +174,10 @@ public class TableView extends View{
         }
 
         if (game.gameOver) {
-            renderer.drawGameOver(canvas, game);
+            hud.drawGameOver(canvas, game);
         }
 
+        // Toplar hareket ettikçe yeni kare iste, durunca pil harcama
         if(physics.anyMoving()) {
             invalidate();
         }
@@ -208,6 +205,4 @@ public class TableView extends View{
 
         game.reset();
     }
-
-
 }

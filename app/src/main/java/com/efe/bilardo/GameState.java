@@ -3,27 +3,30 @@ package com.efe.bilardo;
 import java.util.ArrayList;
 import java.util.List;
 
+// 8-ball kuralları: sıra, grup ataması, fauller ve kazanan.
+// Atış sırasında olanları toplar, toplar durunca karar verir.
 public class GameState {
 
-    // Gruplar
     static final int GROUP_NONE    = 0;   // henüz atanmadı (masa açık)
     static final int GROUP_SOLIDS  = 1;   // düz: 1–7
     static final int GROUP_STRIPES = 2;   // çizgili: 9–15
-    Ball[] balls;                       // masadaki toplar
-    Ball cue;                           // beyaz top
-    boolean clearedAtStart = false;     // atış başladığında oyuncu grubunu bitirmiş miydi
 
-    // --- Kalıcı durum (oyun boyunca) ---
+    Ball[] balls;
+    Ball cue;
+    // Atış başındaki durum: son topuyla 8'i aynı atışta sokan oyuncu 8'i erken sokmuş sayılır
+    boolean clearedAtStart = false;
+
+    // Oyun boyunca süren durum
     int currentPlayer = 0;                      // sıra kimde: 0 ya da 1
     int[] playerGroup = {GROUP_NONE, GROUP_NONE};
     boolean gameOver = false;
     int winner = -1;                            // -1 = henüz yok
-    String message = null;      // ekranda gösterilecek mesaj
+    String message = null;
     long messageUntil = 0;      // mesajın kaybolacağı zaman (milisaniye)
     boolean isBreak = true;     // bir sonraki atış açılış atışı mı
-    String endReason = "";      // oyun neden bitti
+    String endReason = "";
 
-    // --- Atış başına durum (her atışta sıfırlanır) ---
+    // Her atışta sıfırlanan durum
     Ball firstHit = null;                       // beyazın ilk değdiği top
     boolean shotInProgress = false;
     List<Ball> pocketedThisShot = new ArrayList<>();
@@ -34,17 +37,17 @@ public class GameState {
         return GROUP_NONE;    // beyaz (0) ve 8 numara hiçbir gruba ait değil
     }
 
-    // Fizik çağırır: beyaz top bir topa değdi
+    // PhysicsEngine çağırır. Faul için yalnızca ilk temas önemli, sonrakiler yok sayılır
     void onCueHit(Ball b){
         if (firstHit == null) firstHit = b;
     }
 
-    // Fizik çağırır: bir top cebe girdi
+    // PhysicsEngine çağırır
     void onPocketed(Ball b){
         pocketedThisShot.add(b);
     }
 
-    // TableView çağırır: atış yapıldı
+    // TableView atış anında çağırır
     void startShot(){
         firstHit = null;
         pocketedThisShot.clear();
@@ -52,13 +55,12 @@ public class GameState {
         clearedAtStart = groupCleared(currentPlayer);
     }
 
-    // TableView çağırır: atıştan sonra bütün toplar durdu
+    // TableView bütün toplar durunca çağırır: faul, kazanan, grup ve sıra bu sırayla belirlenir
     void endShot(){
         shotInProgress = false;
-        boolean wasBreak = isBreak;   // bu atış break miydi?
-        isBreak = false;              // bundan sonraki atışlar break değil
-        // --- 1) Faul var mı? ---
-        boolean scratched = pocketedThisShot.contains(cue);   // beyaz cebe girdi mi
+        boolean wasBreak = isBreak;
+        isBreak = false;
+        boolean scratched = pocketedThisShot.contains(cue);
 
         // Beyaz önce yanlış topa mı değdi?
         int groupBefore = playerGroup[currentPlayer];
@@ -73,9 +75,9 @@ public class GameState {
                 wrongFirst = groupOf(firstHit) != groupBefore;          // grubu varsa: kendi topuna değmeli
             }
         }
-        boolean foul = scratched || firstHit == null || wrongFirst;           // beyaz girdi, hiçbir topa değmedi ya da önce yanlış topa değdi
+        boolean foul = scratched || firstHit == null || wrongFirst;
 
-        // --- 2) 8 numara girdi mi? ---
+        // 8 numara cebe girdiyse oyun her durumda biter, kalan kurallara bakılmaz
         boolean eightIn = false;
         for (Ball b : pocketedThisShot){
             if (b.number == 8) eightIn = true;
@@ -95,7 +97,8 @@ public class GameState {
             }
             return;
         }
-        // --- 3) Grup ataması (masa açıksa) ---
+
+        // Masa açıkken kurala uygun sokulan ilk top grubu belirler (break hariç)
         if (playerGroup[currentPlayer] == GROUP_NONE && !foul && !wasBreak) {
             for (Ball b : pocketedThisShot){
                 int g = groupOf(b);
@@ -108,7 +111,7 @@ public class GameState {
             }
         }
 
-        // --- 4) Sıra kimde? ---
+        // Kendi topunu sokan devam eder; grup az önce atandıysa o top da sayılır
         int myGroup = playerGroup[currentPlayer];
         boolean pocketedOwn = false;
         for (Ball b : pocketedThisShot){
@@ -122,11 +125,10 @@ public class GameState {
         }
 
         if (foul || !pocketedOwn) {
-            currentPlayer = 1 - currentPlayer;      // sıra rakibe geçer
+            currentPlayer = 1 - currentPlayer;
         }
 
-
-        // --- 5) Faulde ball in hand ---
+        // Beyaz cepte sayılınca TableView yerleştirme moduna geçer (ball in hand)
         if (foul) {
             cue.pocketed = true;
             cue.vx = 0;
@@ -137,38 +139,35 @@ public class GameState {
         }
     }
 
-    // Bu oyuncunun grubundaki bütün toplar cebe girdi mi?
+    // Bitirdiyse sıra 8 numarada
     boolean groupCleared(int player){
         int group = playerGroup[player];
         if (group == GROUP_NONE) return false;      // henüz grubu yoksa bitirmiş sayılmaz
 
         for (Ball b : balls){
-            if (groupOf(b) == group && !b.pocketed) return false;   // masada kendi topu kaldıysa
+            if (groupOf(b) == group && !b.pocketed) return false;
         }
         return true;
     }
 
-    // Grubun ekranda görünecek adı
     static String groupName(int g){
         if (g == GROUP_SOLIDS)  return "Solids";
         if (g == GROUP_STRIPES) return "Stripes";
         return "Table open";
     }
 
-    // Mesajı 2.5 saniyeliğine göster
+    // Mesaj 2.5 saniye ekranda kalır
     void showMessage(String text){
         message = text;
         messageUntil = System.currentTimeMillis() + 2500;
     }
 
-    // Şu an gösterilecek bir mesaj var mı?
     boolean hasMessage(){
         return message != null && System.currentTimeMillis() < messageUntil;
     }
 
-    // Yeni oyun: bütün durumu başlangıç değerlerine döndür
+    // Yeni oyunda aynı nesne kullanılır, önceki oyundan bir şey kalmamalı
     void reset(){
-        // kalıcı durum
         currentPlayer = 0;
         playerGroup[0] = GROUP_NONE;
         playerGroup[1] = GROUP_NONE;
@@ -179,7 +178,6 @@ public class GameState {
         message = null;
         messageUntil = 0;
 
-        // atış başına durum
         firstHit = null;
         shotInProgress = false;
         clearedAtStart = false;

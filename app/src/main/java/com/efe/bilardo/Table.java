@@ -1,5 +1,6 @@
 package com.efe.bilardo;
 
+// Masanın ekrandaki ölçüleri ve ceplerin yerleri.
 public class Table {
 
     int bottom,top,height,length,extra,left,right;
@@ -7,6 +8,7 @@ public class Table {
     float[] pocketX;
     float[] pocketY;
 
+    // Bütün ölçüler ekran yüksekliğinden türetilir, masa her ekranda 2:1 oranında kalır
     public void layout(int w, int h) {
         bottom = h - 80;
         top = 80;
@@ -22,17 +24,14 @@ public class Table {
         pocketY = new float[]{top, top, top, bottom, bottom, bottom};
     }
 
+    // Topun merkezi cebin içine girince düşmüş sayılır, kenarından geçmesi yetmez
     public boolean inPocket(Ball b){
-
         for(int i = 0; i < pocketX.length; i++){
-
             double distance = Math.hypot(b.x - pocketX[i], b.y - pocketY[i]);
             if(distance< pocketRadius){
                 return true;
             }
         }
         return false;
-
-
     }
 }

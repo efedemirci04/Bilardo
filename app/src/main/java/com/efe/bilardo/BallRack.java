@@ -2,8 +2,10 @@ package com.efe.bilardo;
 
 import android.graphics.Color;
 
+// Top renklerini ve başlangıç üçgenindeki dizilişi tutar, oyunun toplarını oluşturur.
 public class BallRack {
 
+    // Sıra top numarasına göre: numara n'in rengi COLORS[n - 1]
     private static final int[] COLORS = {
             Color.rgb(250, 200, 20),  // 1 sarı
             Color.rgb(20, 60, 200),   // 2 mavi
@@ -22,7 +24,6 @@ public class BallRack {
             Color.rgb(120, 20, 30)    // 15 bordo (çizgili)
     };
 
-
     private static final int[] RACK = {
             1,                  // sıra 0: uçta 1 numara
             9, 2,               // sıra 1
@@ -36,20 +37,14 @@ public class BallRack {
         balls[0] = cue;
 
         int n = 1;
-        // sıradaki boş yer
-        // row 0'dan 4'e
-        //   k 0'dan row'a (dahil)
-        //     x, y'yi hesapla
-        //     balls[n] = new Ball(x, y, radius, COLORS[n - 1]);
-        //     n++;
 
         float footX = table.left + (float) table.length * 3 / 4;
         float midY = table.top + (float) table.height / 2f;
-        float gap = table.radius * 2 + 1;
+        float gap = table.radius * 2 + 1;   // 1 piksel boşluk: toplar iç içe başlamasın
 
         for (int row = 0; row < 5; row++) {
             for (int k = 0; k <= row; k++) {
-                float x =  footX + row * gap * (float) Math.sqrt(3) / 2; // * gap * (float) Math.sqrt(3)
+                float x =  footX + row * gap * (float) Math.sqrt(3) / 2;   // eşkenar üçgenin yüksekliği
                 float y = midY + (k - row / 2f) * gap;
                 int number = RACK[n - 1];
                 balls[n] = new Ball(x, y, table.radius, COLORS[number - 1], number );

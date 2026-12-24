@@ -45,7 +45,8 @@ Hiçbir oyun motoru kullanılmıyor.
 | `BallRack` | Top renkleri ve başlangıç dizilişi |
 | `SpinSelector` | Vuruş noktası seçici |
 | `AimPredictor` | Hayalet top ve tahmin çizgisi hesapları |
-| `TableRenderer` | Ekrana çizilen her şey |
+| `TableRenderer` | Masa, toplar, nişan çizgileri ve isteka çizimi |
+| `HudRenderer` | Arayüz çizimi: spin seçici, sıra bilgisi, mesajlar, oyun sonu ekranı |
 
 ## Çalıştırma
 
