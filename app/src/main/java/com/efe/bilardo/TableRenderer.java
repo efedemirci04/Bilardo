@@ -9,6 +9,8 @@ public class TableRenderer {
 
     private final Paint yesilPaint,blackPaint,ballPaint,textPaint, ghostPaint;
     private final Paint hudPaint;
+    private final Paint msgBgPaint, msgTextPaint;
+    private final Paint overlayPaint, bigTextPaint;
     private final RectF oval;
     private final Paint strokeP;
 
@@ -39,8 +41,27 @@ public class TableRenderer {
         hudPaint = new Paint();
         hudPaint.setColor(Color.BLACK);
         hudPaint.setAntiAlias(true);
-        hudPaint.setTextSize(48);
+        hudPaint.setTextSize(40);
         hudPaint.setTextAlign(Paint.Align.CENTER);
+
+        msgBgPaint = new Paint();
+        msgBgPaint.setColor(Color.argb(180, 0, 0, 0));    // yarı saydam siyah
+        msgBgPaint.setAntiAlias(true);
+
+        msgTextPaint = new Paint();
+        msgTextPaint.setColor(Color.WHITE);
+        msgTextPaint.setAntiAlias(true);
+        msgTextPaint.setTextSize(44);
+        msgTextPaint.setTextAlign(Paint.Align.CENTER);
+
+        overlayPaint = new Paint();
+        overlayPaint.setColor(Color.argb(170, 0, 0, 0));
+
+        bigTextPaint = new Paint();
+        bigTextPaint.setColor(Color.WHITE);
+        bigTextPaint.setAntiAlias(true);
+        bigTextPaint.setTextSize(90);
+        bigTextPaint.setTextAlign(Paint.Align.CENTER);
 
         oval = new RectF();
     }
@@ -122,13 +143,43 @@ public class TableRenderer {
         canvas.drawCircle(cue.x, cue.y, cue.radius, ballPaint);
     }
 
-    // Üst bilgi: sıra kimde, grubu ne
+    // Üst bilgi: sıra kimde, grubu ne (masanın solundaki boşlukta, iki satır)
     void drawHud(Canvas canvas, GameState game, Table table){
         int p = game.currentPlayer;
-        String text = "Player " + (game.currentPlayer + 1) + " — " + GameState.groupName(game.playerGroup[game.currentPlayer]);
+        String line1 = "Player " + (p + 1);
+        String line2 = GameState.groupName(game.playerGroup[p]);
 
-        float x = (table.left + table.right) / 2f;    // masanın ortası
-        float y = table.top / 2f + 16;                // üst şeridin ortası
-        canvas.drawText(text, x, y, hudPaint);
+        float x = table.left / 2f;                 // sol boşluğun ortası
+        float y = table.top + table.radius * 6;    // sol üst cebin biraz altı
+
+        canvas.drawText(line1, x, y, hudPaint);
+        canvas.drawText(line2, x, y + hudPaint.getTextSize() * 1.2f, hudPaint);
+    }
+
+    // Masanın ortasında, yarı saydam kutu içinde mesaj
+    void drawMessage(Canvas canvas, String text, Table table){
+        float cx = (table.left + table.right) / 2f;
+        float cy = (table.top + table.bottom) / 2f;
+
+        float textW = msgTextPaint.measureText(text);
+        float padX = 40, padY = 30;
+        float halfW = textW / 2f + padX;
+        float halfH = msgTextPaint.getTextSize() / 2f + padY;
+
+        canvas.drawRoundRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH, 24, 24, msgBgPaint);
+        canvas.drawText(text, cx, cy + msgTextPaint.getTextSize() / 3f, msgTextPaint);
+    }
+
+    // Oyun sonu: ekranı karart, kazananı ve sebebi yaz
+    void drawGameOver(Canvas canvas, GameState game){
+        float w = canvas.getWidth();
+        float h = canvas.getHeight();
+
+        canvas.drawRect(0, 0, w, h, overlayPaint);       // bütün ekran
+
+        float cx = w / 2f, cy = h / 2f;
+        canvas.drawText("Player " + (game.winner + 1) + " wins!", cx, cy - 40, bigTextPaint);
+        canvas.drawText(game.endReason, cx, cy + 40, msgTextPaint);
+        canvas.drawText("Tap to play again", cx, cy + 110, msgTextPaint);
     }
 }

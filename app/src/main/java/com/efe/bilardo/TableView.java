@@ -36,6 +36,14 @@ public class TableView extends View{
     @Override
     public boolean onTouchEvent(MotionEvent event){
 
+        if (game.gameOver) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                newGame();
+                invalidate();
+            }
+            return true;
+        }
+
         if (physics.anyMoving()) return false;
 
         float ex = event.getX();
@@ -138,18 +146,8 @@ public class TableView extends View{
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         table.layout(w, h);
-
         renderer.setTextSize(table.radius);
-
-        cue = new Ball(table.left + (float) table.length / 2, table.top + (float) table.height / 2, table.radius, Color.WHITE, 0);
-        physics.cue = cue;            // resetBall() ve fizik yeni beyaz topu kullansın
-        physics.resetBall();
-
-        balls = BallRack.create(table, cue);
-        physics.balls = balls;        // fizik yeni top dizisini kullansın
-        game.balls = balls;
-        game.cue = cue;
-
+        newGame();
         spin.layout(getWidth(), table);
     }
 
@@ -169,10 +167,18 @@ public class TableView extends View{
         }
         renderer.drawSpinSelector(canvas, spin);
         renderer.drawHud(canvas, game, table);
+        if (game.hasMessage()) {
+            renderer.drawMessage(canvas, game.message, table);
+            postInvalidateDelayed(100);
+        }
 
         if(aiming){
             aimPredictor.predict(cue, balls, touchX, touchY, spin.spinY);
             renderer.drawAim(canvas, cue, touchX, touchY, aimPredictor);
+        }
+
+        if (game.gameOver) {
+            renderer.drawGameOver(canvas, game);
         }
 
         if(physics.anyMoving()) {
@@ -181,6 +187,26 @@ public class TableView extends View{
         else{
             physics.lastNanos = 0;
         }
+    }
+
+    // Topları yeniden diz, fizik ve oyun durumunu sıfırla
+    private void newGame(){
+        cue = new Ball(table.left + (float) table.length / 2, table.top + (float) table.height / 2, table.radius, Color.WHITE, 0);
+        physics.cue = cue;
+        physics.resetBall();
+
+        balls = BallRack.create(table, cue);
+        physics.balls = balls;
+        game.balls = balls;
+        game.cue = cue;
+
+        physics.cueFollow = 0;
+        physics.cueSide = 0;
+        spin.spinX = 0;
+        spin.spinY = 0;
+        aiming = false;
+
+        game.reset();
     }
 
 

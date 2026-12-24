@@ -18,6 +18,10 @@ public class GameState {
     int[] playerGroup = {GROUP_NONE, GROUP_NONE};
     boolean gameOver = false;
     int winner = -1;                            // -1 = henüz yok
+    String message = null;      // ekranda gösterilecek mesaj
+    long messageUntil = 0;      // mesajın kaybolacağı zaman (milisaniye)
+    boolean isBreak = true;     // bir sonraki atış açılış atışı mı
+    String endReason = "";      // oyun neden bitti
 
     // --- Atış başına durum (her atışta sıfırlanır) ---
     Ball firstHit = null;                       // beyazın ilk değdiği top
@@ -51,6 +55,8 @@ public class GameState {
     // TableView çağırır: atıştan sonra bütün toplar durdu
     void endShot(){
         shotInProgress = false;
+        boolean wasBreak = isBreak;   // bu atış break miydi?
+        isBreak = false;              // bundan sonraki atışlar break değil
         // --- 1) Faul var mı? ---
         boolean scratched = pocketedThisShot.contains(cue);   // beyaz cebe girdi mi
 
@@ -77,20 +83,26 @@ public class GameState {
 
         if (eightIn){
             gameOver = true;
-            if (clearedAtStart && !foul) {
+            if (wasBreak) {
+                winner = scratched ? 1 - currentPlayer : currentPlayer;   // break'te 8: kazanır (beyaz da girdiyse kaybeder)
+                endReason = scratched ? "8-ball and cue ball on the break" : "8-ball on the break";
+            } else if (clearedAtStart && !foul) {
                 winner = currentPlayer;          // kurala uygun 8: kazandı
+                endReason = "8-ball pocketed";
             } else {
                 winner = 1 - currentPlayer;      // erken 8 ya da faul: rakip kazandı
+                endReason = clearedAtStart ? "Foul on the 8-ball" : "8-ball pocketed too early";
             }
             return;
         }
         // --- 3) Grup ataması (masa açıksa) ---
-        if (playerGroup[currentPlayer] == GROUP_NONE && !foul) {
+        if (playerGroup[currentPlayer] == GROUP_NONE && !foul && !wasBreak) {
             for (Ball b : pocketedThisShot){
                 int g = groupOf(b);
                 if (g != GROUP_NONE){
                     playerGroup[currentPlayer] = g;
-                        playerGroup[1 - currentPlayer] = (g == GROUP_SOLIDS) ? GROUP_STRIPES : GROUP_SOLIDS;
+                    playerGroup[1 - currentPlayer] = (g == GROUP_SOLIDS) ? GROUP_STRIPES : GROUP_SOLIDS;
+                    showMessage("Player " + (currentPlayer + 1) + ": " + groupName(g));
                     break;
                 }
             }
@@ -102,16 +114,26 @@ public class GameState {
         for (Ball b : pocketedThisShot){
             if (myGroup != GROUP_NONE && groupOf(b) == myGroup) pocketedOwn = true;
         }
+        // Break'te herhangi bir top sokan devam eder
+        if (wasBreak) {
+            for (Ball b : pocketedThisShot){
+                if (b != cue) pocketedOwn = true;
+            }
+        }
 
         if (foul || !pocketedOwn) {
             currentPlayer = 1 - currentPlayer;      // sıra rakibe geçer
         }
+
 
         // --- 5) Faulde ball in hand ---
         if (foul) {
             cue.pocketed = true;
             cue.vx = 0;
             cue.vy = 0;
+            if (scratched)             showMessage("Foul: cue ball pocketed — Ball in hand");
+            else if (firstHit == null)              showMessage("Foul: no ball hit — Ball in hand");
+            else                       showMessage("Foul: wrong ball first — Ball in hand");
         }
     }
 
@@ -131,5 +153,36 @@ public class GameState {
         if (g == GROUP_SOLIDS)  return "Solids";
         if (g == GROUP_STRIPES) return "Stripes";
         return "Table open";
+    }
+
+    // Mesajı 2.5 saniyeliğine göster
+    void showMessage(String text){
+        message = text;
+        messageUntil = System.currentTimeMillis() + 2500;
+    }
+
+    // Şu an gösterilecek bir mesaj var mı?
+    boolean hasMessage(){
+        return message != null && System.currentTimeMillis() < messageUntil;
+    }
+
+    // Yeni oyun: bütün durumu başlangıç değerlerine döndür
+    void reset(){
+        // kalıcı durum
+        currentPlayer = 0;
+        playerGroup[0] = GROUP_NONE;
+        playerGroup[1] = GROUP_NONE;
+        gameOver = false;
+        winner = -1;
+        endReason = "";
+        isBreak = true;
+        message = null;
+        messageUntil = 0;
+
+        // atış başına durum
+        firstHit = null;
+        shotInProgress = false;
+        clearedAtStart = false;
+        pocketedThisShot.clear();
     }
 }

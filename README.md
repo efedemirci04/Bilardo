@@ -11,11 +11,15 @@ Hiçbir oyun motoru kullanılmıyor.
 - **Nişan yardımı:** hayalet top ve atıştan sonra topların gideceği yönü gösteren çizgiler
 - **8-ball kuralları:**
   - İlk topunu kurala uygun sokan oyuncu o grubu alır (düz 1–7 / çizgili 9–15)
+  - Açılış atışında (break) top sokan oyuncu devam eder ama grup atanmaz
   - Kendi topunu sokan oyuncu tekrar atar, sokamazsa sıra rakibe geçer
   - Faul sayılanlar: beyazın cebe girmesi, hiçbir topa değmemesi, önce yanlış topa değmesi
   - Faulden sonra rakip beyazı masada istediği yere koyabilir (ball in hand)
   - Grubunu bitirip 8'i kurala uygun sokan kazanır. 8'i erken ya da faulle sokan kaybeder
-- **Bilgi şeridi:** sıranın kimde olduğu ve oyuncunun grubu ekranın üstünde görünür
+  - Break'te 8'i sokan kazanır, beyaz da cebe girdiyse kaybeder
+- **Oyun bilgisi:** sıranın kimde olduğu ve oyuncunun grubu masanın solunda görünür
+- **Mesajlar:** fauller ve grup ataması kısa süreliğine masanın ortasında gösterilir
+- **Oyun sonu:** kazanan ve oyunun bitiş sebebi gösterilir, ekrana dokununca yeni oyun başlar
 
 ## Nasıl oynanır
 
@@ -58,5 +62,4 @@ Projeyi Android Studio'da aç ve **Run** ile çalıştır. Komut satırından de
 
 ## Yapılacaklar
 
-- Oyun bitince kazananı göstermek ve yeni oyun başlatmak
 - Ses efektleri
